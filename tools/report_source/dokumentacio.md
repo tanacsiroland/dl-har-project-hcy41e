@@ -6,7 +6,7 @@ lang: hu-HU
 ---
 
 ::: {custom-style="Author"}
-Óbudai Egyetem Neumann János Informatika Kar
+Óbudai Egyetem, Neumann János Informatikai Kar
 :::
 
 ::: {custom-style="Author"}
@@ -23,59 +23,59 @@ lang: hu-HU
 
 # Összefoglaló
 
-A projekt azt vizsgálta, hogy egy kis méretű, nulláról tanított egydimenziós konvolúciós neurális háló (1D-CNN) jobban felismeri-e az emberi tevékenységeket okostelefon-szenzorjelekből, mint két klasszikus gépi tanulási modell. Az alapot az UCI HAR adatkészlet nyers gyorsulásmérő- és giroszkópjelei adták: 10 299 jelablak, 30 személy, 6 tevékenység. Az adatfelosztás személyek szerint történt, így a tesztszemélyek egyetlen ablaka sem szerepelt a tanításban. A tesztkiértékelés csak a legvégén, egyetlen alkalommal futott le.
+A projekt azt vizsgálta, hogy egy kis méretű, nulláról tanított egydimenziós konvolúciós neurális háló (1D-CNN) pontosabban ismeri-e fel a mindennapi emberi tevékenységeket nyers okostelefon-szenzorjelekből, mint két klasszikus gépi tanulási eljárás (logisztikus regresszió és Random Forest). Az összehasonlítás az UCI HAR adatkészlet gyorsulásmérő- és giroszkópjelein alapult, amely 30 önkéntestől származó 10 299 jelablakot foglal magában hat tevékenységi osztályra bontva. A felosztás szigorúan személyek szerint történt, így a tesztalanyok egyetlen ablaka sem jelent meg a tanításban vagy a modellválasztásban, a végleges tesztkiértékelés pedig a modellek lezárása után egyszer futott le.
 
-A hangolt 1D-CNN a 9 tesztszemélyen 0,928 makro-F1 értéket ért el (pontosság: 92,7%). A logisztikus regresszió 0,902-t, a véletlen erdő 0,843-at ért el. A háló előnye mindkét klasszikus modellel szemben szignifikáns (McNemar-próba). Mozgással járó tevékenységeknél sokkal jobb, az ülés és az állás szétválasztásában viszont gyengébb a logisztikus regressziónál. Egy elhagyásos vizsgálat azt is megmutatta, hogy a gravitációt tartalmazó gyorsulásjel nélkül a fekvés felismerése jelentősen romlik.
+A hangolt 1D-CNN a kilenc látatlan tesztalanyon 0,928 makro-F1 értéket és 92,7%-os pontosságot ért el, szemben a logisztikus regresszió 0,902-es és a Random Forest 0,843-as makro-F1 eredményével. A háló előnye mindkét klasszikus modellel szemben statisztikailag szignifikáns a párosított McNemar-próba alapján. Osztályonkénti bontásban a neurális háló különösen a mozgással járó tevékenységeknél (séta, lépcsőzés) múlja felül a klasszikus módszereket, az ülés és az állás szétválasztásában viszont a logisztikus regresszió bizonyult erősebbnek. Egy elhagyásos csatornavizsgálat továbbá megmutatta, hogy a gravitációt tartalmazó teljes gyorsulásjel nélkül a fekvés felismerése 1,000-ról 0,866-ra romlik.
 
 # 1. Szakirodalmi áttekintés
 
-Az emberi tevékenységek felismerése (Human Activity Recognition, HAR) azt jelenti, hogy egy rendszer szenzorjelekből automatikusan megállapítja, mit csinál éppen egy ember: sétál, ül, fekszik vagy lépcsőzik. Ilyen rendszerek segítik például az egészségügyi megfigyelést és a mozgáskövető alkalmazásokat. Az okostelefonok erre kényelmes eszközök, mert gyorsulásmérőt és giroszkópot is tartalmaznak.
+Az emberi tevékenységek felismerése (Human Activity Recognition, HAR) viselhető vagy kézben hordott szenzorok idősoraiból következteti ki a felhasználó aktuális mozgásformáját, például a sétát, lépcsőzést, ülést, állást vagy fekvést. Az alkalmazások az egészségügyi állapotkövetéstől a fitneszmérésig terjednek, és mivel a modern okostelefonok beépített háromtengelyű gyorsulásmérővel és giroszkóppal rendelkeznek, külön célhardver nélkül is megfelelő mérőplatformot adnak.
 
-A korai okostelefonos megoldások két lépésben dolgoztak. Először a jeleket rövid ablakokra vágták, és minden ablakból sok, kézzel kitalált jellemzőt számoltak (például átlagot, szórást, energiát, frekvenciasávokat). Ezután ezekre a jellemzőkre klasszikus osztályozót tanítottak. Anguita és munkatársai [1] például egy telefonra tervezett, kis számításigényű, többosztályos tartóvektor-gépet (SVM) mutattak be. A projekt adatkészletét is ők tették közzé [2], 561 előre kiszámolt jellemzővel együtt. Ezek a módszerek gyorsak és jól értelmezhetők, de az eredményük azon múlik, mennyire jók a kiválasztott jellemzők. Az ablakszintű statisztikák ráadásul elveszítik a jel időbeli alakját, például a lépések ritmusát.
+A korai okostelefonos HAR-megoldások két jól elkülönülő szakaszból álltak: a nyers szenzorjeleket rövid csúszóablakokra bontották, minden ablakból kézzel megtervezett idő- és frekvenciatartományú jellemzőket (átlagot, szórást, energiát, entrópiát, FFT-sávokat) számoltak, majd ezekre klasszikus osztályozót illesztettek. Anguita és munkatársai [1] például alacsony számítási igényű, mobiltelefonra optimalizált többosztályos Support Vector Machine (SVM) modellt mutattak be, majd közreadták a jelen munkában használt UCI HAR referencia-adatkészletet is 561 előre kiszámított jellemzővel [2]. Bár az ilyen kétlépcsős rendszerek gyorsak és átláthatók, teljesítményük erősen kötődik a kézi jellemzőkészlet minőségéhez, miközben az ablakonkénti összegző statisztikák elveszítik a mozgásciklusok finom időbeli lefutását és fázisszerkezetét.
 
-A konvolúciós neurális hálók [3], [4] mindkét problémán segítenek. Egy konvolúciós szűrő egy rövid mintát keres, és ugyanaz a szűrő végigcsúszik a jel teljes hosszán. A háló így maga tanulja meg, milyen rövid időbeli minták fontosak. Ronao és Cho [5] okostelefonos adatokon megmutatta, hogy a nyers jelekre tanított 1D-CNN jobb eredményt ad, mint a kézzel tervezett jellemzőkre épülő modellek. Ignatov [6] egy sekély, valós idejű futtatásra szánt 1D-CNN-t mutatott be, amelyet egyszerű statisztikai jellemzőkkel is kiegészített.
+A mélytanulás alapjaira épülő egydimenziós konvolúciós hálók [3], [4] ezt a korlátot küszöbölik ki azáltal, hogy közvetlenül a többcsatornás nyers idősorokon alkalmaznak eltolásinvariáns szűrőket. Ronao és Cho [5] okostelefonos gyorsulás- és giroszkópjeleken igazolták, hogy a nyers idősorokon tanított 1D-CNN hierarchikus lokális mintázatokat tanul, és pontosságban meghaladja a kézzel tervezett jellemzőkre támaszkodó modelleket. Ignatov [6] ezt a megközelítést valós idejű mobil futtatásra egyszerűsítette: megmutatta, hogy már sekélyebb 1D-CNN architektúra is képes hatékonyan kinyerni a lokális mozgásmotívumokat, különösen akkor, ha a konvolúciós reprezentáció mellé egyszerű globális eloszlási statisztikák is társulnak.
 
-Két buktató befolyásolta a tervezést. Az első az értékelés módja. Az ablakok 50%-ban átfedik egymást, ezért véletlenszerű ablakfelosztásnál ugyanannak a személynek szinte azonos ablakai kerülnek a tanító- és a teszthalmazba. Ez túl jó, félrevezető eredményt ad. Ezért az adatfelosztás személyek szerint történt. A második a gravitáció szerepe. A gyorsulásjel lassú, gravitációs része mutatja meg, hogyan dől a telefon. Ha ez a rész kimarad, a mozgások jobban látszanak, de a nyugalmi testhelyzetek (ülés, állás, fekvés) nehezebben különíthetők el. Ezt a hatást egy külön kísérlet mérte meg.
+A szakirodalmi eredmények értékelését két módszertani szempont is meghatározza. Az első a szegmentált időablakok szétválasztásának módja: mivel a szabványos 50%-os átfedés miatt két szomszédos ablak tartalmának fele azonos, véletlenszerű ablakfelosztáskor ugyanannak a vizsgálati személynek szinte megegyező mintái kerülnek a tanító- és a teszthalmazba, ami indokolatlanul feljavítja a mért pontosságot. Megbízható általánosítási kép ezért kizárólag személyek szerint diszjunkt felosztással kapható. A második szempont a gravitációs komponens megőrzése: míg a gyorsulásjel alacsony frekvenciás gravitációs részének kiszűrése kiemeli a dinamikus mozgást, egyben eltünteti a telefon statikus térbeli dőlését, ami az ülés, az állás és a fekvés szétválasztásához nélkülözhetetlen.
 
 # 2. Problémafelvetés
 
 ## 2.1. A feladat
 
-A bemenet egy 2,56 másodperces jelablak, amelyet egy derékra erősített okostelefon mért 50 Hz-es mintavétellel. Az ablak 9 csatornát és csatornánként 128 mintát tartalmaz, vagyis egy 9 × 128-as mátrix. A kimenet a hat tevékenység egyike: séta, lépcsőn fel, lépcsőn le, ülés, állás, fekvés. A modellnek olyan személyeken is jól kell működnie, akiktől a tanítás és a modellválasztás során egyetlen ablakot sem látott. Gyakorlati cél volt, hogy a háló kicsi maradjon (100 000 paraméter alatt), ne használjon előtanított modellt, és pontosan összevethető legyen a klasszikus modellekkel.
+A bemenet egy derékra erősített okostelefonból származó, 50 Hz-en mintavételezett, 2,56 másodperces időablak, amely 9 csatornát és csatornánként 128 mintát foglal magában (9 × 128-as mátrix). Ehhez a hat tevékenységi osztály egyikét kell hozzárendelni: séta, lépcsőn fel, lépcsőn le, ülés, állás vagy fekvés. Mivel az alkalmazás új felhasználókon futna, a modellnek olyan személyek adatain kell jól teljesítenie, akiktől a tanítás és a modellválasztás során egyetlen ablak sem állt rendelkezésre. Műszaki megkötésként a neurális hálózatnak 100 000 paraméter alatt kell maradnia külső előtanított súlyok nélkül, hogy összevetése a klasszikus módszerekkel tisztán az architektúra és a nyers jelreprezentáció hatását mérje.
 
 ## 2.2. Kutatási kérdés és hipotézisek
 
-Kutatási kérdés: személyek szerinti felosztás mellett jobb makro-F1 értéket ér-e el egy nulláról tanított, kis 1D-CNN a nyers jeleken, mint az ugyanabból a 9 csatornából számolt ablakstatisztikákra tanított klasszikus modellek? Melyik tevékenységeknél és melyik személyeknél maradnak hibák?
+Kutatási kérdés: szigorúan személyek szerinti felosztás mellett elér-e magasabb makro-F1 értéket látatlan tesztalanyokon egy nulláról tanított, kis méretű 1D-CNN a nyers jeleken, mint az ugyanazon 9 csatorna ablakstatisztikáira illesztett klasszikus modellek, és mely tevékenységeknél vagy alanyoknál jelennek meg a fennmaradó hibák?
 
-- H1: A konvolúció a jel időbeli alakját is látja (lépésritmus, a csatornák egymáshoz képesti időzítése), az ablakstatisztikák viszont nem. Ezért az 1D-CNN új személyeken jobb makro-F1 értéket ér el, főleg a mozgással járó tevékenységeknél. A nullhipotézis szerint nincs érdemi különbség.
-- H2: Ha a bemenetből kimarad a teljes gyorsulásjel (amely a gravitációt is tartalmazza), és csak a gravitáció nélküli gyorsulás és a szögsebesség marad, romlik a nyugalmi testhelyzetek felismerése.
+- H1: A temporális konvolúciók megragadják a lépésritmust és a csatornák közötti időbeli fázisviszonyokat, amelyek az ablakstatisztikákban elvesznek, ezért az 1D-CNN magasabb makro-F1 értéket ér el új személyeken, elsősorban a dinamikus mozgásoknál. A nullhipotézis szerint a globális statisztikákhoz képest nincs érdemi különbség.
+- H2: Ha a bemenetből kimarad a gravitációt is tartalmazó teljes gyorsulásjel, és csak a testgyorsulás és a szögsebesség marad meg, a nyugalmi testhelyzetek felismerése számottevően romlik.
 
 ## 2.3. Mérőszámok
 
-A fő mérőszám a makro-F1. Ez az osztályonként számolt F1-értékek egyszerű átlaga, így minden tevékenység ugyanannyit számít, akármennyi ablaka van. Az F1 a precizitás és a felidézés harmonikus közepe. A választás oka, hogy az osztályok mérete kissé eltér: a legkisebb és a legnagyobb osztály aránya a tanítóadatban 986 / 1407 = 0,70. A dokumentáció emellett közli a pontosságot (a helyesen besorolt ablakok arányát), az osztályonkénti F1-et, a tévesztési mátrixot (melyik valódi osztályt melyik osztálynak jósolta a modell) és a személyenkénti makro-F1-et.
+A modellválasztás elsődleges mérőszáma a makro-F1, vagyis a hat osztály F1-értékének (a precizitás és a felidézés harmonikus közepének) súlyozatlan átlaga, amely minden tevékenységet egyforma súllyal vesz figyelembe a tanítóhalmaz enyhe osztály-kiegyensúlyozatlansága mellett is (a legritkább és leggyakoribb osztály aránya 986 / 1407 = 0,70). Az összehasonlítást az összpontosság, az osztályonkénti F1-értékek, a tévesztési mátrixok és a személyenkénti makro-F1 eloszlás egészíti ki.
 
 # 3. Az adatkészlet
 
 ## 3.1. Forrás és előfeldolgozás
 
-Az UCI HAR adatkészletben [2] 30 önkéntes (19–48 év) szerepel, akik derékra rögzített Samsung Galaxy S II telefonnal végezték el a hat tevékenységet. A telefon gyorsulásmérője és giroszkópja 50 Hz-en mért. Az adatkészlet szerzői a jeleket zajszűrték (mediánszűrő és 20 Hz-es aluláteresztő Butterworth-szűrő), majd egy 0,3 Hz-es aluláteresztő szűrővel kettébontották a gyorsulást gravitációs és testmozgásból származó részre. Végül a jeleket 2,56 s hosszú, 50%-ban átfedő ablakokra vágták. Az adatkészlet 561 előre kiszámolt jellemzőt is tartalmaz, ezek nem szerepelnek a projektben. A modellek bemenete az `Inertial Signals` mappa 9 nyers jele (1. táblázat).
+Az UCI HAR adatkészlet [2] 30 önkéntes (19–48 év) méréseiből áll, akik derékra rögzített Samsung Galaxy S II készülékkel hajtották végre a hat tevékenységet. Az 50 Hz-es gyorsulásmérő- és giroszkópjeleken a szerzők mediánszűrést és 20 Hz-es aluláteresztő Butterworth-szűrést alkalmaztak, majd 0,3 Hz-es aluláteresztő szűrővel választották ketté a gyorsulást gravitációs és testmozgásból eredő összetevőre. A jeleket végül 2,56 másodperces, 50%-ban átfedő ablakokra vágták. Az adatkészlethez mellékelt 561 előre kiszámított jellemző nem került felhasználásra; valamennyi modell alapja az *Inertial Signals* könyvtár 9 nyers csatornája (1. táblázat).
 
 Table: 1. táblázat. A 9 bemeneti csatorna.
 
 | Csatorna neve a fájlokban | Magyar elnevezés | Tartalom | Mértékegység |
-|----------------------------|--------------------|------------------------------------|----------------|
+|---|---|---|---|
 | total_acc_x/y/z | teljes gyorsulás | gyorsulás a gravitációval együtt | g |
 | body_acc_x/y/z | testgyorsulás | gyorsulás a gravitáció nélkül | g |
 | body_gyro_x/y/z | szögsebesség | a giroszkóp jele | rad/s |
 
 ## 3.2. Az adatok ellenőrzése
 
-A `src/phases/inspect_data.py` szkript minden fájlt beolvasott és ellenőrzött. Nincs hiányzó vagy végtelen érték, és nincs két teljesen azonos ablak. A hivatalos tanítórészben 7 352 ablak van 21 személytől, a tesztrészben 2 947 ablak 9 személytől, és egyetlen személy sem szerepel mindkettőben. Egy személyre 281–409 ablak jut. A 2. táblázat az osztályok eloszlását mutatja.
+A `src/phases/inspect_data.py` szkript valamennyi nyers fájlt beolvasott és ellenőrzött: hiányzó (NaN) vagy végtelen (Inf) érték nem fordul elő, ahogyan két pontosan megegyező ablak sem található sem halmazon belül, sem a két halmaz között. A hivatalos tanítórész 21 személy 7 352 ablakát, a tesztrész 9 másik személy 2 947 ablakát tartalmazza, személyenként 281–409 mintával (2. táblázat).
 
 Table: 2. táblázat. Az ablakok száma tevékenységenként.
 
 | Tevékenység (eredeti címke) | Tanítórész | Tesztrész |
-|--------------------------------------------------|------------------------:|------------------------:|
+|---|---:|---:|
 | Séta (WALKING) | 1 226 (16,7%) | 496 (16,8%) |
 | Lépcsőn fel (WALKING_UPSTAIRS) | 1 073 (14,6%) | 471 (16,0%) |
 | Lépcsőn le (WALKING_DOWNSTAIRS) | 986 (13,4%) | 420 (14,3%) |
@@ -84,25 +84,23 @@ Table: 2. táblázat. Az ablakok száma tevékenységenként.
 | Fekvés (LAYING) | 1 407 (19,1%) | 537 (18,2%) |
 | Összesen | 7 352 | 2 947 |
 
-A csatornák nagyon különböző tartományban mozognak. A testgyorsulás szórása 0,11–0,19 g, a szögsebesség −5,97 és +5,75 rad/s között változik, a teljes gyorsulás x tengelyének átlaga pedig a gravitáció miatt 0,80 g. Ezért a háló bemenete csatornánként standardizálva van, és a standardizálás csak a tanítóadat átlagát és szórását használja.
+A kilenc csatorna értéktartománya markánsan eltér: míg a testgyorsulás szórása 0,11–0,19 g és átlaga közel nulla, a szögsebesség −5,97 és +5,75 rad/s között ingadozik, a teljes gyorsulás x tengelyének átlaga pedig a függőleges gravitációs komponens miatt 0,80 g. Ezért a neurális hálók bemenetét csatornánként standardizálni kellett, szigorúan a tanítóhalmaz átlagára és szórására támaszkodva.
 
 # 4. Módszer
 
 ## 4.1. Adatfelosztás
 
-A felosztásnál az volt a szabály, hogy egy személy minden ablaka ugyanabba a halmazba kerül. Ezt a kód minden felosztás után ellenőrzi. A hivatalos 21 tanítószemély a `StratifiedGroupKFold` eljárással (4 részre bontva, 42-es véletlenmaggal) két csoportra oszlott:
+Minden felosztás alapszabálya az volt, hogy ugyanazon vizsgálati személy valamennyi ablaka egyetlen halmazba kerüljön, amit a kód minden lépésben kódszintű ellenőrzéssel (`assert_subject_disjointness`) kényszerít ki. A hivatalos 21 tanulószemélyt a `StratifiedGroupKFold` eljárás (`n_splits=4`, 42-es véletlenmag, 0. fold) két külön csoportra bontotta:
 
 - tanítóhalmaz: 16 személy, 5 563 ablak;
 - validációs halmaz: 5 személy (6., 11., 17., 21., 23.), 1 789 ablak.
 
-A hiperparaméterek kiválasztását ezen felül 5-szörös keresztvalidáció is segítette mind a 21 tanítószemélyen. Ilyenkor az adat öt részre oszlik, a modell mindig négy részen tanul, a mérés a kimaradt ötödiken történik, végül az öt eredmény átlaga számít. A részek itt is személyek szerint készültek. A teszthalmaz a hivatalos 9 tesztszemély (2., 4., 9., 10., 12., 13., 18., 20., 24.) 2 947 ablaka.
+Mivel öt validációs személy önmagában érzékeny lehet egy-egy alany sajátosságaira, a hiperparaméterek és csatorna-ablációk összevetését 5-szörös személy-alapú keresztvalidáció is megerősítette mind a 21 tanulószemélyen (minden foldban négy részen tanulva és az ötödiken mérve). A 9 tesztszemély (2., 4., 9., 10., 12., 13., 18., 20., 24.) 2 947 ablaka a teljes fejlesztés alatt lezárva maradt. A folyamat öt YAML-vezérelt fázisra tagolódik (3. táblázat): az 1. fázis csak az adatminőséget ellenőrizte, a 2–4. fázis pedig kizárólag a tesztalanyok azonosítólistáját olvasta be a diszjunkció igazolásához.
 
-A teljes folyamat öt lépésből (fázisból) áll, mindegyikhez egy szkript tartozik (3. táblázat). Minden szkript egy YAML konfigurációs fájlt olvas, és az eredményét JSON fájlba menti. A tesztadatot az 1. fázis csak ellenőrzésre olvasta be, a 2–4. fázis pedig csak a tesztszemélyek azonosítóit, hogy az átfedést ellenőrizze.
-
-Table: 3. táblázat. A kód lépései.
+Table: 3. táblázat. A reprodukálható folyamat lépései.
 
 | Fázis | Szkript | Feladat | Eredményfájl |
-|--------|----------------------------------|------------------------|----------------------------------|
+|---|---|---|---|
 | 1. | `src/phases/inspect_data.py` | adatok ellenőrzése | `dataset_summary.json` |
 | 2. | `src/phases/train_baselines.py` | klasszikus modellek | `baselines_results.json` |
 | 3. | `src/phases/train_cnn.py` | alap 1D-CNN | `cnn_baseline_results.json` |
@@ -111,128 +109,130 @@ Table: 3. táblázat. A kód lépései.
 
 ## 4.2. Klasszikus modellek
 
-A klasszikus modellek minden ablakból, csatornánként 8 egyszerű statisztikát kaptak: átlag, szórás, minimum, maximum, medián, interkvartilis terjedelem, négyzetes középérték, valamint a szomszédos minták különbségének átlagos abszolút értéke. Ez utóbbi azt méri, mennyire gyorsan változik a jel. Ez 9 × 8 = 72 jellemző ablakonként. Minden jellemző csak a saját ablakából készül, így itt nem tud információ átszivárogni a halmazok között.
+A klasszikus modellek bemenete mind a 9 csatornából ablakonként függetlenül számított 8 időtartományú statisztikából állt: átlag, szórás, minimum, maximum, medián, interkvartilis terjedelem, négyzetes középérték és a szomszédos minták különbségének átlagos abszolút értéke (utóbbi a jel gyorsaságát közelíti). Az így kapott 72 jellemző egyik sem használ fel másik ablakból származó információt.
 
-- Logisztikus regresszió: a jellemzőket a tanítóadaton illesztett standardizálás után kapta meg. A regularizáció erőssége (C) a {0,05; 0,1; 1; 10} értékek közül az lett, amelyik a legjobb validációs makro-F1-et adta (legfeljebb 2000 iterációval).
-- Véletlen erdő: 300 fa. A fák mélysége (korlát nélkül, 16, 12) és a levelek minimális mérete (1 vagy 2) ugyanígy, a validációs makro-F1 alapján dőlt el.
+- Logisztikus regresszió: `StandardScaler` előfeldolgozással (kizárólag a tanítóhalmazon illesztve), legfeljebb 2 000 iterációval; a regularizációs paraméter (*C* ∈ {0,05; 0,1; 1; 10}) a validációs makro-F1 alapján került kiválasztásra.
+- Random Forest (véletlen erdő): 300 döntési fa; a maximális mélység (korlátlan, 16, 12) és a levelek minimális mintaszáma (1 vagy 2) szintén a validációs makro-F1 alapján dőlt el.
 
-## 4.3. Az 1D-CNN
+## 4.3. Az 1D-CNN architektúrák
 
-A háló három konvolúciós blokkból áll. Minden blokkban egy konvolúciós réteg, egy batch-normalizálás (a réteg kimenetét kötegenként standardizálja) és egy ReLU aktiváció van. Az első két blokk után egy max-pooling réteg felezi az ablak hosszát. A harmadik blokk után egy átlagolás következik az időtengely mentén, így minden szűrőből egyetlen szám marad. Ez az átlag a gravitáció irányát is megőrzi, ami a nyugalmi testhelyzetekhez kell. Végül egy dropout réteg (tanítás közben véletlenszerűen kinulláz néhány értéket) és egy lineáris réteg adja a hat osztály pontszámát. A 4. táblázat a hangolt háló felépítését mutatja.
+A neurális hálók három temporális konvolúciós blokkra épülnek: minden blokkban egydimenziós konvolúció, batch-normalizálás és ReLU aktiváció szerepel. Az első két blokk után `MaxPool1d(2)` réteg felezi az idődimenziót, a harmadik blokkot pedig globális időbeli átlagolás (`AdaptiveAvgPool1d`) követi, amely minden csatornához egyetlen skalárértéket rendel. Ez a lépés megőrzi a gravitációs komponensből adódó állandó szintelőtolódást, miközben alacsonyan tartja a paraméterszámot. A kimeneti fejben dropout regularizáció és egy lineáris osztályozó réteg állítja elő a hat osztályhoz tartozó logitokat (4. táblázat).
 
-Table: 4. táblázat. A hangolt 1D-CNN rétegei (az alakok egy ablakra vonatkoznak).
+Table: 4. táblázat. A hangolt 1D-CNN felépítése egy 9 × 128-as ablakra.
 
 | Réteg | Kimenet alakja | Paraméterek |
-|--------------------------------------------------------------|--------------------|-----------------:|
+|---|---|---:|
 | Bemenet | 9 × 128 | 0 |
 | Konvolúció (48 szűrő, 9 hosszú), batch-normalizálás, ReLU, max-pooling | 48 × 64 | 3 984 |
 | Konvolúció (96 szűrő, 5 hosszú), batch-normalizálás, ReLU, max-pooling | 96 × 32 | 23 232 |
 | Konvolúció (160 szűrő, 3 hosszú), batch-normalizálás, ReLU | 160 × 32 | 46 400 |
-| Átlagolás az idő mentén, dropout (0,35) | 160 | 0 |
+| Globális időbeli átlagolás, dropout (0,35) | 160 | 0 |
 | Lineáris kimeneti réteg | 6 | 966 |
 | Összesen | | 74 582 |
 
-Az alap 1D-CNN ugyanígy épül fel, de 32, 64 és 128 szűrővel és 7, 5, 3 hosszú szűrőkkel, összesen 38 054 paraméterrel. A 9 minta hosszú első szűrő 0,18 másodpercet lát egyszerre. A kísérletekben egy reziduális változat is szerepelt: ebben minden blokk két konvolúciós rétegből áll, és a blokk bemenete hozzáadódik a kimenetéhez. Ez 126 278 paramétert jelent.
+Az összehasonlításban két további architektúra szerepelt. A kiinduló alap 1D-CNN azonos blokkszerkezettel, de szűkebb csatornaszámmal (32, 64, 128) és rövidebb kernelekkel (7, 5, 3) készült, ami 38 054 tanítható paramétert jelent. A hangolt háló 9 minta hosszú első szűrője ezzel szemben egyszerre 0,18 másodperces időablakot fog át. A kísérletekben emellett egy reziduális változat (`CompactResCNN1D`, 126 278 paraméter) is szerepelt, amelyben minden blokk két konvolúciós réteget és 1×1-es átkötést tartalmaz.
 
-## 4.4. Tanítás
+## 4.4. Tanítási protokoll és környezet
 
-A hálók tanítása AdamW optimalizálóval és keresztentrópia-veszteséggel, 64 ablakos kötegekben (batch) zajlott. A tanulási ráta egy koszinuszgörbe szerint csökkent 10^−5^-ig. Egy epoch a tanítóhalmaz egyszeri teljes bejárása. Minden epoch után a kód kiszámolta a validációs makro-F1-et, és a legjobb epoch súlyait tartotta meg. Ha 15 epochon át nem javult az eredmény, a tanítás leállt (korai leállítás). Az alap hálónál a tanulási ráta 10^−3^, a súlycsökkentés (weight decay) 10^−4^, a dropout 0,3 volt, legfeljebb 60 epochig. A hangolt hálónál a tanulási ráta 8 · 10^−4^, a súlycsökkentés 5 · 10^−4^, a dropout 0,35 volt, legfeljebb 50 epochig, 0,05-ös címkesimítással. Címkesimításnál a helyes osztály célértéke 1 helyett 0,958, a többi öt osztály pedig egyenként 0,008-at kap, ami csökkenti a túlzott magabiztosságot.
+Valamennyi háló nulláról indult AdamW optimalizálóval, keresztentrópia-veszteséggel és 64 ablakos kötegekkel, miközben a tanulási ráta koszinusz-ütemezés szerint csökkent 10^−5^-ig. Minden epoch végén a validációs makro-F1 alapján mentődtek a legjobb súlyok, és 15 javulás nélküli epoch után korai leállítás lépett életbe. Az alap 1D-CNN legfeljebb 60 epochig futott (*lr* = 10^−3^, súlycsökkentés 10^−4^, *dropout* = 0,3), míg a hangolt konfiguráció (*lr* = 8 · 10^−4^, súlycsökkentés 5 · 10^−4^, *dropout* = 0,35, max. 50 epoch) 0,05-ös címkesimítást (*label smoothing*) alkalmazott, amelynél a célosztály értéke 1 helyett kb. 0,9583, a többi öt osztályé pedig kb. 0,0083 a túlzott magabiztosság mérséklésére.
 
-A véletlenmagok rögzítettek voltak, a cuDNN determinisztikus módban futott, de GPU-n ez sem garantál bitre azonos eredményt. A futtatások Windows 11 alatt, Intel Core Ultra 9 285K processzoron és NVIDIA GeForce RTX 5090 videokártyán készültek, Python 3.11.9, PyTorch 2.11.0 (CUDA 12.8), scikit-learn 1.9.1 és NumPy 2.4.6 mellett.
+A futtatásoknál a véletlenmagok rögzítettek voltak és a cuDNN determinisztikus módban működött, bár GPU-s futtatásnál ez nem szavatol bitre azonos eredményt. A számítások Windows 11 alatt, Intel Core Ultra 9 285K processzoron és NVIDIA GeForce RTX 5090 videokártyán zajlottak (Python 3.11.9, PyTorch 2.11.0 CUDA 12.8, scikit-learn 1.9.1, NumPy 2.4.6).
 
 # 5. Kísérletek és hangolás
 
 ## 5.1. Klasszikus modellek
 
-Az 5. táblázat a klasszikus modellek eredményét mutatja a validációs halmazon és az 5-szörös keresztvalidációban.
+A két klasszikus baseline validációs és keresztvalidációs eredményeit az 5. táblázat foglalja össze. Összesített makro-F1-ben a logisztikus regresszió (0,897) és a Random Forest (0,891) közel azonos szinten áll az öt validációs személyen, hibaprofiljuk azonban élesen eltér.
 
 Table: 5. táblázat. A klasszikus modellek eredményei (72 jellemző).
 
 | Modell | Választott beállítás | Tanító makro-F1 | Validációs makro-F1 | Validációs pontosság | Keresztvalidáció makro-F1 |
-|---------------------|-------------------|-----------:|------------:|-------------:|--------------------:|
+|---|---|---:|---:|---:|---:|
 | Logisztikus regresszió | C = 10 | 0,972 | 0,897 | 0,899 | 0,894 ± 0,029 |
-| Véletlen erdő | korlát nélküli mélység | 1,000 | 0,891 | 0,898 | 0,877 ± 0,041 |
+| Random Forest | korlát nélküli mélység | 1,000 | 0,891 | 0,898 | 0,877 ± 0,041 |
 
-A logisztikus regresszió a mozgásokat jól felismerte (séta F1: 0,94), de a 325 ülő ablakból 104-et állásnak jósolt. Ezért az ülés F1 értéke csak 0,80, a 6. személynél pedig a makro-F1 0,78. A véletlen erdő a tanítóadatot hibátlanul megtanulta (1,000), az ülést és az állást jobban szétválasztotta (0,92 és 0,93), de a lépcsőn felfelé menést gyengén ismerte fel (0,78), és a 21. személyen csak 0,60 makro-F1-et ért el. A véletlen erdő számára a legfontosabb jellemzők a teljes gyorsulás x tengelyének mediánja, négyzetes középértéke és maximuma voltak, vagyis a telefon dőlése.
+A logisztikus regresszió a dinamikus mozgásokat jól elkülönítette (séta F1: 0,94), viszont 325 ülés osztályú ablakból 104-et állásnak sorolt be, ami az ülés F1-ét 0,80-ra, a 6. alany makro-F1-ét pedig 0,78-ra húzta le. Ezzel szemben a Random Forest hibátlanul megtanulta a tanítóhalmazt (1,000), az ülés és az állás között jobban döntött (0,92 és 0,93), de a lépcsőn felfelé haladásnál visszaesett (0,78), a 21. vizsgálati személyen pedig mindössze 0,60 makro-F1-et ért el. A fák szempontjából a teljes gyorsulás x tengelyének mediánja, négyzetes középértéke és maximuma számított a legtöbbet, ami a készülék dőlésszögének meghatározó szerepére utal.
 
 ## 5.2. Az alap 1D-CNN
 
-Az alap háló tanítása 27,8 másodpercig tartott. A legjobb validációs eredményt a 4. epochban érte el, a korai leállítás a 19. epoch után állította meg. A validációs makro-F1 0,952 (pontosság: 0,947), ami 0,055-tel jobb a logisztikus regressziónál és 0,061-gyel jobb a véletlen erdőnél. A háló mind az öt validációs személyen jobb volt mindkét klasszikus modellnél. A 94 validációs hibából 89 az ülés és az állás felcserélése volt. Az 1. ábrán látszik, hogy a 4. epoch után a tanító értékek tovább javulnak, a validációs értékek viszont ingadoznak. A háló tehát korán elkezd a tanítószemélyek sajátosságaihoz igazodni.
+Az alap 1D-CNN tanítása 27,8 másodperc alatt futott le, és már a 4. epochban elérte a legjobb validációs makro-F1 értéket (0,952; pontosság: 0,947), mielőtt a 19. epoch után korai leállítással megállt. Ez 0,055 pontos javulás a logisztikus regresszióhoz és 0,061 pontos javulás a Random Foresthez képest ugyanazon az öt validációs alanyon, ráadásul a háló mind az öt személyen külön-külön is megelőzte mindkét klasszikus modellt. A 94 validációs tévesztésből 89 az ülés és az állás felcseréléséből adódott. Az 1. ábra azt is mutatja, hogy a 4. epoch után a tanítási görbe tovább javul, miközben a validációs veszteség és makro-F1 ingadozni kezd, jelezve a tanulószemélyekhez való korai illeszkedést.
 
-![1. ábra. Az alap 1D-CNN vesztesége és makro-F1 értéke epochonként. A szaggatott vonal a legjobb (4.) epochot jelöli.](figures/cnn_baseline_curves.png){width=100%}
+![1. ábra. Az alap 1D-CNN vesztesége és makro-F1 értéke epochonként. A szaggatott vonal a legjobb (4.) epochot jelöli.](figures/cnn_baseline_curves.png){width=88%}
 
 ## 5.3. Hiperparaméter-hangolás
 
-Hiperparaméternek a tanítás előtt rögzített beállítások számítanak, például a tanulási ráta vagy a szűrők száma. Nyolc beállítás futott a validációs halmazon (6. táblázat). A legjobbak és a reziduális háló ezután 5-szörös keresztvalidációban is szerepeltek. A végső modell kiválasztása a keresztvalidációs átlag alapján történt, nem az egyetlen validációs halmaz alapján, mert az csak 5 személyt tartalmaz.
+A túltanulási tendencia és a szűk receptív mező kezelésére nyolc előre rögzített konfiguráció futott le a validációs halmazon, majd az alapmodell mellett a két legerősebb validációs jelölt és a reziduális architektúra 5-szörös személy-alapú keresztvalidáción is szerepelt (6. táblázat, 2. ábra). Mivel egyetlen öt alanyból álló validációs halmaz nagy ingadozást hordozhat, a végső győztes kiválasztásáról a keresztvalidációs átlag döntött.
 
-Table: 6. táblázat. A kipróbált beállítások. Az alap háló kivételével mindegyik 0,05-ös címkesimítást és nagyobb súlycsökkentést (5 · 10^−4^ vagy 10^−3^) használt, a pontos értékek a `configs/cnn_tuning.yaml` fájlban vannak. A keresztvalidáció csak a kiválasztott négy beállításra futott.
+Table: 6. táblázat. A kipróbált beállítások. Az alap háló kivételével mindegyik 0,05-ös címkesimítást és erősebb súlycsökkentést (5 · 10^−4^ vagy 10^−3^) használt (részletek: `configs/cnn_tuning.yaml`).
 
 | Beállítás | Változtatás az alap hálóhoz képest | Paraméter | Legjobb epoch | Validációs makro-F1 | Keresztvalidáció makro-F1 |
-|------------------|--------------------------|------------:|----------:|------------:|------------------:|
+|---|---|---:|---:|---:|---:|
 | Alap 1D-CNN | nincs | 38 054 | 4 | 0,952 | 0,946 ± 0,036 |
-| Erősebb regularizáció | dropout 0,4, súlycsökkentés 10^−3^, tanulási ráta 8 · 10^−4^ | 38 054 | 4 | 0,949 | nem futott |
-| Adatbővítés | zaj és amplitúdó-skálázás a tanító ablakokon | 38 054 | 39 | 0,948 | nem futott |
-| Kétrétegű kimenet | plusz egy 64 neuronos réteg | 45 926 | 4 | 0,951 | nem futott |
-| Kisebb tanulási ráta | 5 · 10^−4^, dropout 0,35 | 38 054 | 4 | 0,947 | nem futott |
+| Erősebb regularizáció | dropout 0,4, súlycsökkentés 10^−3^, *lr* = 8 · 10^−4^ | 38 054 | 4 | 0,949 | nem futott |
+| Adatbővítés | zaj és amplitúdó-skálázás tanításkor | 38 054 | 39 | 0,948 | nem futott |
+| Kétrétegű kimenet | 64 neuronos köztes réteg | 45 926 | 4 | 0,951 | nem futott |
+| Kisebb tanulási ráta | *lr* = 5 · 10^−4^, dropout 0,35 | 38 054 | 4 | 0,947 | nem futott |
 | Reziduális CNN | reziduális blokkok | 126 278 | 15 | 0,959 | 0,948 ± 0,031 |
 | Reziduális CNN + adatbővítés | reziduális blokkok, zaj és skálázás | 126 278 | 5 | 0,959 | 0,949 ± 0,033 |
 | Hangolt 1D-CNN | 48, 96 és 160 szűrő, az első 9 hosszú | 74 582 | 17 | 0,973 | 0,956 ± 0,033 |
 
-![2. ábra. A modellek makro-F1 értéke a validációs halmazon és az 5-szörös keresztvalidációban. A hibasáv a részek közötti szórás.](figures/model_comparison.png){width=100%}
+![2. ábra. A modellek makro-F1 értéke a validációs halmazon és az 5-szörös keresztvalidációban. A hibasáv a részek közötti szórás.](figures/model_comparison.png){width=88%}
 
-A legjobb keresztvalidációs átlagot a szélesebb, 9 hosszú első szűrőt használó háló érte el: 0,956 ± 0,033. A dokumentáció ezt nevezi hangolt 1D-CNN-nek, és a tesztelés ennek a mentett súlyait használta. A keresztvalidációban a négy háló közötti különbség (0,946–0,956) kisebb, mint a részek közötti szórás (kb. 0,03), ezért a sorrend nem biztos. A hangolt háló három különböző véletlenmaggal is lefutott a validációs halmazon: az eredmény 0,973, 0,948 és 0,948 lett, az átlag 0,956 ± 0,012. A 0,973-as validációs érték tehát részben szerencsés véletlenmagnak köszönhető. A címkesimítás miatt a hangolt háló vesztesége nem csökkenhet kb. 0,24 alá, ezért a veszteségértéke nem vethető össze közvetlenül az alap hálóéval.
+A legmagasabb keresztvalidációs átlagot (0,956 ± 0,033) a szélesebb csatornákat és 9 lépéses kezdő szűrőt alkalmazó hangolt 1D-CNN érte el, megelőzve a közel kétszer akkora reziduális változatokat is. Ugyanakkor a négy keresztvalidált neurális modell közötti 0,946–0,956-os különbség kisebb a foldok közötti ~0,03-as szórásnál, a hangolt háló három különböző véletlenmaggal mért validációs eredménye pedig 0,973, 0,948 és 0,948 lett (átlag: 0,956 ± 0,012). A 0,973-as egyszeri csúcsérték tehát részben az inicializációnak köszönhető, és a címkesimítás miatt a veszteség elméleti alsó korlátja is kb. 0,24-re tolódik fel, így a nyers veszteségértékek nem vethetők össze közvetlenül az alapmodelléivel.
 
 ## 5.4. Elhagyásos vizsgálat a csatornákra
 
-Az elhagyásos vizsgálatban a bemenet egy része kimarad, és az eredmény romlása mutatja meg, mennyit ért az a rész. A hangolt háló 5-szörös keresztvalidációval, háromféle bemenettel tanult (7. táblázat, 3. ábra). Az osztályonkénti F1 értékek az öt rész összevont előrejelzéséből származnak: így minden ablakot az a modell jósol meg, amelyik az adott ablakot nem látta tanításkor.
+A H2 hipotézis ellenőrzésére a hangolt 1D-CNN három különböző csatornakészlettel futott le az 5-szörös keresztvalidációban (7. táblázat, 3. ábra), ahol az osztályonkénti F1 értékek az öt fold halmozott, testen kívüli előrejelzéseiből számolódtak.
 
 Table: 7. táblázat. Az elhagyásos vizsgálat eredményei (5-szörös keresztvalidáció).
 
 | Bemenet | Csatornák | Makro-F1 | Ülés F1 | Állás F1 | Fekvés F1 |
-|--------------------------------------|------------:|----------------:|----------:|----------:|---------:|
+|---|---:|---:|---:|---:|---:|
 | Mind a 9 csatorna | 9 | 0,956 ± 0,033 | 0,886 | 0,897 | 1,000 |
 | Testgyorsulás + szögsebesség (gravitáció nélkül) | 6 | 0,925 ± 0,024 | 0,845 | 0,887 | 0,866 |
 | Teljes gyorsulás + szögsebesség | 6 | 0,949 ± 0,040 | 0,870 | 0,890 | 1,000 |
 
-![3. ábra. A makro-F1 és a nyugalmi testhelyzetek F1 értéke a három bemenettel.](figures/channel_ablation.png){width=100%}
+![3. ábra. A makro-F1 és a nyugalmi testhelyzetek F1 értéke a három bemenettel.](figures/channel_ablation.png){width=88%}
 
-Az eredmény alátámasztja a H2 hipotézist. Gravitációt tartalmazó jel nélkül a fekvés F1 értéke 1,000-ról 0,866-ra esik, a makro-F1 pedig 0,031-gyel csökken. Ha viszont a testgyorsulás marad ki, és csak a teljes gyorsulás és a szögsebesség marad meg, a makro-F1 alig változik (0,949). A háló tehát a teljes gyorsulásból maga is ki tudja nyerni a mozgásból származó részt.
+A teljes gyorsulás elhagyásakor a fekvés F1-értéke 1,000-ról 0,866-ra, az összesített makro-F1 pedig 0,031-gyel esik vissza, ami közvetlenül igazolja a H2 hipotézist. Érdekes ellenpontként a szűrt testgyorsulás elhagyása (pusztán a teljes gyorsulás és a giroszkóp használata) alig csökkenti az eredményt (0,949 makro-F1 és 1,000 fekvés F1), vagyis a 1D-CNN önállóan is képes a nyers gyorsulásból kivonni a dinamikus mozgáskomponenst, amíg a gravitációs irány rendelkezésre áll.
 
 # 6. Végső kiértékelés a teszthalmazon
 
 ## 6.1. Eredmények
 
-A négy kiválasztott modell egyetlen alkalommal futott le a 9 tesztszemély 2 947 ablakán (`src/phases/eval_test.py`). A klasszikus modellek a 2. fázisban kiválasztott beállításokkal tanultak újra a 16 tanítószemélyen. A hálók súlyai a mentett fájlokból töltődtek be, és a szkript ellenőrizte, hogy a mentett standardizálás valóban csak a tanítóadatból készült. A 8. táblázat az eredményeket mutatja.
+A fejlesztés lezárása után a négy végleges modell egyszer futott le a kilenc látatlan tesztszemély 2 947 ablakán (`src/phases/eval_test.py`). A klasszikus modellek a 2. fázisban rögzített beállításokkal illeszkedtek újra a 16 tanulószemélyre, míg a neurális hálók a mentett validációs súlyokat és a tanulóhalmazon ellenőrzött standardizálási paramétereket használták (8. táblázat).
 
 Table: 8. táblázat. Eredmények a teszthalmazon (9 személy, 2 947 ablak).
 
 | Modell | Validációs makro-F1 | Teszt makro-F1 | Teszt pontosság | Hibás ablakok | Személyenkénti makro-F1 (átlag ± szórás) | Legrosszabb személy |
-|--------------------|-----------:|---------:|-----------:|---------:|-------------------:|---------------:|
+|---|---:|---:|---:|---:|---:|---:|
 | Logisztikus regresszió | 0,897 | 0,902 | 90,4% | 284 | 0,896 ± 0,067 | 0,733 |
-| Véletlen erdő | 0,891 | 0,843 | 84,6% | 455 | 0,823 ± 0,106 | 0,564 |
+| Random Forest | 0,891 | 0,843 | 84,6% | 455 | 0,823 ± 0,106 | 0,564 |
 | Alap 1D-CNN | 0,952 | 0,926 | 92,5% | 221 | 0,914 ± 0,090 | 0,721 |
 | Hangolt 1D-CNN | 0,973 | 0,928 | 92,7% | 215 | 0,916 ± 0,093 | 0,749 |
 
-A modellek páronkénti összehasonlítása McNemar-próbával történt. Ez a próba csak azokat az ablakokat nézi, ahol a két modell közül pontosan az egyik téved, és azt vizsgálja, hogy a két irány aránya eltérhet-e véletlenül (9. táblázat).
+A páronkénti statisztikai összehasonlítás azokon a tesztablakokon alapuló McNemar-próbával készült, ahol a két összehasonlított modell közül pontosan az egyik adott helyes választ (9. táblázat).
 
 Table: 9. táblázat. McNemar-próbák a 2 947 tesztablakon.
 
 | Összehasonlítás | Csak a hangolt háló helyes | Csak a másik modell helyes | p-érték |
-|------------------------------------------|-------------------:|-------------------:|-----------------:|
+|---|---:|---:|---:|
 | Hangolt 1D-CNN és logisztikus regresszió | 174 | 105 | 4,3 · 10^−5^ |
-| Hangolt 1D-CNN és véletlen erdő | 323 | 83 | 1,6 · 10^−34^ |
+| Hangolt 1D-CNN és Random Forest | 323 | 83 | 1,6 · 10^−34^ |
 | Hangolt 1D-CNN és alap 1D-CNN | 29 | 23 | 0,49 |
 
-A hangolt háló mindkét klasszikus modellnél szignifikánsan jobb. A két háló közötti különbség viszont nem szignifikáns: a hangolt háló csak 6-tal kevesebb ablakot téveszt el.
+A hangolt 1D-CNN szignifikánsan megelőzi mind a logisztikus regressziót, mind a Random Forestet. Ezzel szemben a hangolt és az alap 1D-CNN között a hat ablaknyi különbség (215 vs. 221 hiba) statisztikailag nem szignifikáns a látatlan tesztszemélyeken.
 
 ## 6.2. Hibaelemzés
 
-![4. ábra. Tévesztési mátrixok a teszthalmazon. A sorok a valódi, az oszlopok a becsült osztályt jelölik, a cellákban az ablakok száma áll.](figures/test_confusion_matrices.png){width=90%}
+A tévesztési mátrixok (4. ábra) és az osztályonkénti F1-értékek (10. táblázat, 5. ábra) éles különbséget rajzolnak ki a mozgásos és a nyugalmi osztályok között. A három járási tevékenységnél a konvolúciós hálók 0,960–0,997 közötti F1-et érnek el, ami 0,06–0,11 ponttal haladja meg a logisztikus regressziót, miközben a hangolt 1D-CNN mind a 496 séta- és mind a 420 lépcsőn lefelé ablakot hibátlanul besorolta. A fekvést az összes modell 0,98 feletti F1-gyel ismeri fel.
+
+![4. ábra. Tévesztési mátrixok a teszthalmazon. A sorok a valódi, az oszlopok a becsült osztályt jelölik, a cellákban az ablakok száma áll.](figures/test_confusion_matrices.png){width=78%}
 
 Table: 10. táblázat. Osztályonkénti F1 a teszthalmazon.
 
-| Tevékenység | Logisztikus regresszió | Véletlen erdő | Alap 1D-CNN | Hangolt 1D-CNN |
-|------------------------|------------------:|------------------:|------------------:|------------------:|
+| Tevékenység | Logisztikus regresszió | Random Forest | Alap 1D-CNN | Hangolt 1D-CNN |
+|---|---:|---:|---:|---:|
 | Séta | 0,889 | 0,761 | 0,978 | 0,997 |
 | Lépcsőn fel | 0,899 | 0,759 | 0,964 | 0,960 |
 | Lépcsőn le | 0,905 | 0,835 | 0,987 | 0,981 |
@@ -240,46 +240,39 @@ Table: 10. táblázat. Osztályonkénti F1 a teszthalmazon.
 | Állás | 0,886 | 0,867 | 0,832 | 0,841 |
 | Fekvés | 0,983 | 1,000 | 1,000 | 0,996 |
 
-A 4. ábra és a 10. táblázat három fontos dolgot mutat.
+![5. ábra. Osztályonkénti teszt F1-értékek a hat tevékenységre bontva.](figures/test_per_class_f1.png){width=88%}
 
-Először: a három mozgásos tevékenységnél a hálók F1 értéke 0,96–1,00, ez 0,06–0,11-gyel jobb a logisztikus regressziónál. A hangolt háló mind a 496 séta- és mind a 420 lépcsőn lefelé ablakot helyesen ismerte fel. A fekvést minden modell jól felismeri (0,98 felett).
+A hangolt 1D-CNN 215 teszthibájának 80,9%-a (174 ablak) kizárólag az ülés és az állás összekeveréséből fakad: 103 ülés osztályú ablakot állásnak, 71 állás osztályú ablakot pedig ülésnek jósolt. Ebben a két nyugalmi osztályban a logisztikus regresszió felülmúlja mindkét neurális hálót (0,853 és 0,886, szemben a 0,795-tel és 0,841-gyel). Mivel mozdulatlan ülésben és állásban a dinamikus mozgásjelek közel nullák, a két testhelyzetet a derékon viselt telefon finom dőlésszög-különbsége választja el; ez az egyedi testtartástól és rögzítési szögtől függő eltolódás a 16 tanulószemélyről nehezebben általánosítható konvolúciós szűrőkkel, mint a globális gyorsulási átlagokra épített lineáris döntési síkkal (ezt a hipotézist külön kísérlet nem ellenőrizte).
 
-Másodszor: a hangolt háló 215 hibájából 174 (80,9%) az ülés és az állás felcserélése. 103 ülő ablakot jósolt állásnak, és 71 álló ablakot ülésnek. Ebben a két osztályban a logisztikus regresszió jobb (0,853 és 0,886, szemben a 0,795-tel és 0,841-gyel). Egy lehetséges magyarázat: nyugalomban a mozgásjelek szinte nullák, és a két testhelyzetet csak a telefon kis dőlésszög-különbsége választja el. Ez a dőlés személyenként eltér, a 16 tanítószemély pedig kevés ahhoz, hogy a háló ezt az eltérést megtanulja. Ezt a magyarázatot külön kísérlet nem ellenőrizte.
+Személyenkénti bontásban (6. ábra) kilenc tesztalanyból haton (4., 12., 13., 18., 20., 24.) a hangolt 1D-CNN 0,956 és 1,000 közötti makro-F1-et ér el, és héten megelőzi a logisztikus regressziót. A 2. és a 9. személyen azonban a logisztikus regresszió vezet (0,912 és 0,865 vs. 0,873 és 0,762), míg a 10. alany (0,721–0,750 között minden modellen) valamennyi módszer számára a legnehezebb teszteset.
 
-Harmadszor: a személyek között nagy a különbség (5. ábra). A hangolt háló 9 tesztszemélyből 7-en jobb a logisztikus regressziónál, 6 személyen 0,956 és 1,000 közötti makro-F1-et ér el. A 2. és a 9. személynél viszont a logisztikus regresszió a jobb (0,912 és 0,865, szemben a 0,873-mal és 0,762-vel). A 9. és a 10. személy minden modellnek nehéz.
-
-![5. ábra. Személyenkénti makro-F1 a 9 tesztszemélyen.](figures/test_per_subject_f1.png){width=100%}
+![6. ábra. Személyenkénti makro-F1 a 9 tesztszemélyen.](figures/test_per_subject_f1.png){width=88%}
 
 ## 6.3. Méret és futási idő
 
-A hangolt háló 74 582 paramétere 32 bites lebegőpontos számként kb. 0,3 MB. Egy ablak feldolgozása az RTX 5090 videokártyán 0,30 ms, az asztali processzoron 0,39 ms volt. Új ablak 1,28 másodpercenként érkezik, így a futási idő bőven elég. Telefonon nem történt mérés.
+A hangolt 1D-CNN 74 582 paramétere 32 bites lebegőpontos formátumban körülbelül 0,3 MB tárhelyet foglal. Egyetlen jelablak kiértékelése az RTX 5090 videokártyán 0,30 ms-ot, az asztali processzoron 0,39 ms-ot vett igénybe; mivel 50%-os átfedés mellett új ablak csak 1,28 másodpercenként keletkezik, a számítási igény elenyésző a valós idejű futtatás szempontjából, bár tényleges okostelefonos mérés nem készült.
 
 # 7. Tanulságok és korlátok
 
 ## 7.1. A hipotézisek értékelése
 
-A H1 hipotézist az eredmények nagyrészt alátámasztják. A hangolt 1D-CNN a teszthalmazon 0,928 makro-F1 értéket ért el, szemben a logisztikus regresszió 0,902-es és a véletlen erdő 0,843-as értékével, és a különbség szignifikáns. Az előny a mozgásos tevékenységekből jön. Az ülés és az állás szétválasztásában a háló nem jobb, hanem gyengébb a logisztikus regressziónál. A hangolás a teszten alig hozott javulást: az alap és a hangolt háló közötti különbség nem szignifikáns.
-
-A H2 hipotézist az elhagyásos vizsgálat alátámasztja: gravitációt tartalmazó jel nélkül a fekvés F1 értéke 1,000-ról 0,866-ra esett.
+A H1 hipotézist a lezárt teszteredmények összességében alátámasztják: a hangolt 1D-CNN szignifikánsan jobb makro-F1 értéket ért el (0,928), mint a logisztikus regresszió (0,902) és a Random Forest (0,843), amit a dinamikus járási tevékenységeknél mért 0,96–1,00 közötti F1 hajt. Ugyanakkor az ülés és az állás szétválasztásában a háló gyengébb a logisztikus regressziónál (0,795 és 0,841 vs. 0,853 és 0,886), a két 1D-CNN teszteredménye közötti különbség pedig nem szignifikáns. A H2 hipotézis egyértelműen igazolódott: a gravitációt hordozó teljes gyorsulás elhagyásával a fekvés F1-értéke 1,000-ról 0,866-ra esett vissza.
 
 ## 7.2. Módszertani tanulságok
 
-Egyetlen kis validációs halmaz túl kedvező képet adhat. A hangolt háló validációs eredménye 0,973 volt, a teszten 0,928. Ezt a különbséget a három véletlenmaggal végzett futtatás (0,956 ± 0,012) és a keresztvalidáció (0,956 ± 0,033) már a teszt előtt jelezte. A keresztvalidáció tehát megbízhatóbb kép, mint egyetlen, öt személyből álló validációs halmaz. A véletlen erdő a tanítóadatot hibátlanul megtanulta, az új személyeken mégis a leggyengébb volt (0,843): a tanítószemélyek sajátosságait jegyezte meg.
+Egyetlen kis létszámú validációs felosztás félrevezetően kedvező képet adhat: a hangolt háló a 0. fold öt alanyán 0,973-as csúcsot ért el, a kilenc tesztszemélyen azonban 0,928-ra állt be. A későbbi teszteléstől független előrejelzőként mind az 5-szörös keresztvalidáció (0,956 ± 0,033), mind a három véletlenmagos ellenőrzés (0,956 ± 0,012) sokkal reálisabban jelezte az alanyközi szórást. Szembetűnő figyelmeztetés a Random Forest viselkedése is, amely a 72 statisztikán 1,000-s tanítási teljesítményt ért el, majd a látatlan tesztalanyokon 0,843-ra esett vissza, mert a fák az egyedi tanulószemélyek értéktartományaira illeszkedtek rá.
 
 ## 7.3. Korlátok
 
-- Az adatkészletben csak 30 személy van, a telefon mindig a derékon volt, a résztvevők 19–48 évesek. Az eredmények nem vihetők át közvetlenül zsebben vagy csuklón hordott eszközre.
-- A végső hálók csak 16 személyen tanultak. Mind a 21 tanítószeméllyel az eredmény valószínűleg javulna, de ez a változat nem készült el.
-- A validációs értékek kissé túl kedvezők, mert a legjobb epoch kiválasztása ugyanazon a validációs adaton történt, amelyen az eredmény is szerepel. A teszteredményekre ez nem vonatkozik.
-- A futási idő mérése asztali gépen történt, telefonon nem.
+Az eredmények értelmezését három fő tényező korlátozza. Az UCI HAR adatkészlet mindössze 30, 19–48 év közötti önkéntestől származik, és a telefon végig a derékhoz volt rögzítve, így a betanított súlyok nem vihetők át közvetlenül zsebben vagy csuklón hordott eszközökre. Emellett a végső neurális modellek csak a 16 tanulóalany adatain tanultak a validációs megállási feltétel miatt, így a fennmaradó 5 tanulóalany adatai nem kerültek be a súlyokba; a validációs metrikák ráadásul enyhén optimisták, mivel a legjobb epoch kiválasztása ugyanazon az 5 validációs személyen történt (a független teszteredményekre ez a torzítás már nem hat). Végül a késleltetési adatok asztali környezetből származnak, és tényleges telefonos energia- vagy futásidő-mérés nem történt.
 
 ## 7.4. Továbbfejlesztési lehetőségek
 
-Az ülés és az állás jobb szétválasztására két irány kínálkozik. Az egyik: a háló átlagolt kimenete mellé a teljes gyorsulás egyszerű statisztikái is bekerülnek, Ignatov [6] megoldásához hasonlóan. A másik: tanítás közben az ablakok kis szögben, véletlenszerűen elfordulnak, így a háló különböző telefondőléseket is lát. Végül érdemes lenne a végleges modellt mind a 21 tanítószemélyen betanítani.
+Az ülés és az állás közötti 174 tévesztés csökkentésére két közvetlen műszaki irány kínálkozik. Ignatov [6] megoldásához hasonlóan a globális átlagoló réteg kimenete összefűzhető a teljes gyorsuláscsatornák egyszerű egyenáramú statisztikáival, egyesítve a 1D-CNN dinamikus pontosságát a lineáris gravitációs stabilitással. Emellett a tanítás során alkalmazott kismértékű, véletlenszerű háromdimenziós forgatási adatbővítés változatosabb telefon-dőlésszögeket mutatna a hálónak, enyhítve a 2. és 9. tesztalanyéhoz hasonló orientációs eltolódást; éles felhasználáshoz pedig a lezárt beállításokkal érdemes a teljes 21 tanulóalanyon újratanítani vagy együttesezni a modellt.
 
 ## 7.5. Reprodukálhatóság
 
-A teljes folyamat egyetlen paranccsal futtatható (`python -m src.run_all`), és az egyes fázisok külön is indíthatók (a parancsokat a `README.md` sorolja fel). A beállítások a `configs` mappa YAML fájljaiban vannak, minden eredmény az `outputs` mappa JSON fájljaiba kerül, az ábrákat pedig a `src/phases/make_figures.py` rajzolja meg ezekből a fájlokból. A dokumentációban szereplő minden szám ezekből a fájlokból származik.
+A teljes kísérleti sor egyetlen paranccsal újrafuttatható (`python -m src.run_all`), illetve az egyes fázisok külön-külön is elindíthatók a `README.md`-ben szereplő YAML-konfigurációk alapján. Minden futás paraméterei és mérőszámai az `outputs/` könyvtár JSON-fájljaiba íródnak ki, az ábrák pedig a `src/phases/make_figures.py` szkripttel állíthatók elő ezekből a mentett eredményekből.
 
 # 8. Irodalomjegyzék
 

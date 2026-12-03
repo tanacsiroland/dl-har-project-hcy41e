@@ -115,12 +115,12 @@ def plot_model_comparison(rows: list[dict], path: Path) -> None:
     ax.set_yticks(y)
     ax.set_yticklabels(labels)
     ax.invert_yaxis()
-    ax.set_xlim(0.80, 1.02)
+    ax.set_xlim(0.80, 1.03)
     ax.set_xlabel("Makro-F1")
     ax.xaxis.set_major_locator(MultipleLocator(0.05))
     ax.xaxis.set_major_formatter(comma_axis(2))
     ax.grid(axis="x", **GRID_STYLE)
-    ax.legend(loc="lower center", bbox_to_anchor=(0.4, 1.0), ncol=2, frameon=False, fontsize=9)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=2, frameon=False, fontsize=9)
     fig.tight_layout()
     save(fig, path)
 
@@ -147,11 +147,11 @@ def plot_channel_ablation(rows: list[dict], path: Path) -> None:
             ax.text(xi + offset, val + 0.005, hu_number(val), ha="center", va="bottom", fontsize=8)
     ax.set_xticks(x)
     ax.set_xticklabels([config_labels.get(r["id"], r["label"]) for r in rows], fontsize=10)
-    ax.set_ylim(0.75, 1.03)
+    ax.set_ylim(0.75, 1.04)
     ax.set_ylabel("F1 (5-szörös keresztvalidáció)")
     ax.yaxis.set_major_formatter(comma_axis(2))
     ax.grid(axis="y", **GRID_STYLE)
-    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=4, frameon=False, fontsize=9.5)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.02), ncol=4, frameon=False, fontsize=9.5)
     fig.tight_layout()
     save(fig, path)
 
@@ -269,6 +269,16 @@ def main() -> int:
             for name, m in test_models.items()
         ],
         out / "test_confusion_matrices.png",
+    )
+    plot_grouped_bars(
+        [CLASS_LABELS[name] for name in ACTIVITY_NAMES],
+        {
+            name: [m["per_class_f1"][act] for act in ACTIVITY_NAMES]
+            for name, m in test_models.items()
+        },
+        "Tevékenység",
+        "F1-érték",
+        out / "test_per_class_f1.png",
     )
     subject_ids = sorted(test_models["Hangolt 1D-CNN"]["per_subject"], key=int)
     plot_grouped_bars(

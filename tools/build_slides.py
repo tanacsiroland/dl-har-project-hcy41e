@@ -1,4 +1,4 @@
-"""Build docs/prezentacio.pptx: clean 8-slide Hungarian project summary.
+"""Build docs/prezentacio.pptx: plain 8-slide Hungarian project summary.
 
 Run from the project root:  python tools/build_slides.py
 """
@@ -18,7 +18,6 @@ BLACK = RGBColor(0, 0, 0)
 GRAY = RGBColor(0x59, 0x59, 0x59)
 TABLE_GRID_STYLE = "{5940675A-B579-460E-94D1-54222C63F5DA}"  # "No Style, Table Grid"
 LEFT = Inches(0.7)
-WIDTH = Inches(11.93)
 
 TITLE = (
     "Emberi tevékenységek felismerése\n"
@@ -28,6 +27,7 @@ TITLE = (
 AUTHOR = (
     "Tanácsi Roland (HCY41E)\n"
     "Mély gépi tanulás (NSXMG1HMLF), Óbudai Egyetem\n"
+    "Neumann János Informatikai Kar, Adattudomány MSc, levelező tagozat\n"
     "2026. december 5."
 )
 
@@ -81,14 +81,15 @@ def add_bullets(
 
 
 def add_table(slide, rows: list[list[str]], top: float = 1.55) -> None:
+    col_widths = (3.70, 1.60, 1.60, 2.05, 2.98)
     shape = slide.shapes.add_table(
-        len(rows), len(rows[0]), LEFT, Inches(top), Inches(11.6), Inches(0.5) * len(rows)
+        len(rows), len(rows[0]), LEFT, Inches(top), Inches(sum(col_widths)), Inches(0.5) * len(rows)
     )
     shape._element.graphic.graphicData.tbl.tblPr.find(
         "{http://schemas.openxmlformats.org/drawingml/2006/main}tableStyleId"
     ).text = TABLE_GRID_STYLE
     table = shape.table
-    for col, width in enumerate((3.6, 1.8, 1.8, 2.1, 2.3)):
+    for col, width in enumerate(col_widths):
         table.columns[col].width = Inches(width)
     for r, row in enumerate(rows):
         for c, value in enumerate(row):
@@ -97,7 +98,7 @@ def add_table(slide, rows: list[list[str]], top: float = 1.55) -> None:
             run = paragraph.add_run()
             run.text = value
             run.font.name = FONT
-            run.font.size = Pt(19)
+            run.font.size = Pt(18)
             run.font.bold = r == 0 or row[0] == "Hangolt 1D-CNN"
             run.font.color.rgb = BLACK
 
@@ -128,8 +129,8 @@ def main() -> int:
 
     # 1. Title slide
     s1 = prs.slides.add_slide(blank)
-    add_text(s1, TITLE, left=0.7, top=1.9, width=11.93, height=2.0, size=32, bold=True)
-    add_text(s1, AUTHOR, left=0.7, top=4.4, width=11.93, height=1.5, size=20, color=GRAY)
+    add_text(s1, TITLE, left=0.7, top=1.8, width=11.93, height=2.1, size=32, bold=True)
+    add_text(s1, AUTHOR, left=0.7, top=4.25, width=11.93, height=1.8, size=19, color=GRAY)
 
     # 2. Task, dataset, split, and hypotheses
     s2 = new_content_slide(prs, blank, "Feladat, adatkészlet és hipotézisek", 2)
@@ -149,10 +150,10 @@ def main() -> int:
     add_bullets(
         s3,
         [
-            "Klasszikus modellek: ablakonként 72 statisztika (logisztikus regresszió, véletlen erdő)",
-            "Alap 1D-CNN: 3 konvolúciós blokk, globális átlagolás az idő mentén (38 054 paraméter)",
+            "Klasszikus modellek: ablakonként 72 statisztika (logisztikus regresszió, Random Forest)",
+            "Alap 1D-CNN: 3 konvolúciós blokk, globális időbeli átlagolás (38 054 paraméter)",
             "Hangolt 1D-CNN: 48–96–160 szűrő, 9 hosszú első szűrő (74 582 paraméter, 0,3 MB)",
-            "Tanítás: standardizálás csak a tanítóadaton, AdamW, koszinusz ütemezés, korai leállítás",
+            "Tanítás: standardizálás csak a tanítóhalmazon, AdamW, koszinusz ütemezés, korai leállítás",
         ],
         space_after=16,
     )
@@ -164,7 +165,7 @@ def main() -> int:
         [
             "8 beállítás futott a validációs halmazon, 4 beállítás az 5-szörös keresztvalidációban",
             "Győztes: Hangolt 1D-CNN (0,956 ± 0,033 keresztvalidációs, 0,973 validációs makro-F1)",
-            "3 véletlenmag átlaga: 0,956 ± 0,012 — a kis validációs halmaz túl kedvező képet adhat",
+            "3 véletlenmag átlaga: 0,956 ± 0,012 (az egyszeri 0,973 részben az inicializációtól függ)",
         ],
         left=0.7,
         top=1.6,
@@ -187,7 +188,7 @@ def main() -> int:
         [
             "Mind a 9 csatorna: 0,956 ± 0,033 makro-F1 (Fekvés F1: 1,000)",
             "Gravitáció nélkül (6 csatorna): a makro-F1 0,925-re, a fekvés F1 0,866-ra esik",
-            "Teljes gyorsulás + szögsebesség (6 csatorna): 0,949 ± 0,040 — a háló kinyeri a mozgást",
+            "Teljes gyorsulás + szögsebesség (6 csatorna): 0,949 ± 0,040 (a háló önállóan kinyeri a mozgást)",
         ],
         left=0.7,
         top=1.35,
@@ -210,7 +211,7 @@ def main() -> int:
         [
             ["Modell", "Makro-F1", "Pontosság", "Hibás ablakok", "Személyenkénti átlag"],
             ["Logisztikus regresszió", "0,902", "90,4%", "284", "0,896 ± 0,067"],
-            ["Véletlen erdő", "0,843", "84,6%", "455", "0,823 ± 0,106"],
+            ["Random Forest (véletlen erdő)", "0,843", "84,6%", "455", "0,823 ± 0,106"],
             ["Alap 1D-CNN", "0,926", "92,5%", "221", "0,914 ± 0,090"],
             ["Hangolt 1D-CNN", "0,928", "92,7%", "215", "0,916 ± 0,093"],
         ],
@@ -244,7 +245,7 @@ def main() -> int:
         [
             "Mozgások: F1 0,96–1,00 (Séta 496/496, Lépcsőn le 420/420); Fekvés 0,996",
             "A 215 hibából 174 (80,9%) az ülés és állás felcserélése (logisztikus regresszió itt jobb)",
-            "9 személyből 7-en a háló vezet; a 2. és 9. személyen a logisztikus regresszió erősebb",
+            "9 személyből 7-en jobb a logisztikus regressziónál; a 2., 9. és 10. alany okozza a szórást",
         ],
         left=6.25,
         top=1.35,
@@ -265,8 +266,8 @@ def main() -> int:
     add_bullets(
         s8,
         [
-            "H1 nagyrészt teljesül: 0,928 vs 0,902 és 0,843 (előny a mozgásoknál, ülés/állás gyengébb)",
-            "H2 teljesül: gravitáció nélkül a fekvés F1 értéke 1,000-ról 0,866-ra esik",
+            "H1 nagyrészt teljesül: 0,928 vs. 0,902 és 0,843 (előny a mozgásoknál, ülés/állás gyengébb)",
+            "H2 teljesül: gravitáció nélkül a fekvés F1 értéke 1,000-ról 0,866-ra esett vissza",
             "Korlátok: 30 személy, derékon rögzített telefon, 16 tanítószemély, telefonos mérés nincs",
             "Következő lépés: forgatásos adatbővítés, gyorsulás-statisztikák, tanítás 21 személyen",
         ],
